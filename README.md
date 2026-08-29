@@ -1,74 +1,59 @@
-# Windowed Minority Guidance — reproducibility repository
+# Windowed Minority Guidance — Reproducibility Repository
 
 Code, experimental data, and analysis scripts for:
 
-> **Windowed Minority Guidance: Timestep-Localized Effects in Diffusion Denoising Across a Six-Scale Guidance Sweep**
+> **Windowed Minority Guidance: Timestep-Localized Effects in Diffusion Denoising**
 
-Submitted to the **NeurIPS 2026 Workshop on Principles of Generative Modeling (PriGM)**.
-
-This repository contains the implementation, experimental outputs, and statistical analysis associated with the experiments described in the paper.
+This repository contains the implementation, experimental outputs, and statistical analysis underlying the results reported in the paper.
 
 ## Repository structure
 
-- `data/multi_scale/` — CSV outputs from the six-scale guidance sweep.
-- `data/robustness/` — CSV output from the independent-seed robustness experiment.
-- `data/sliding_window/` — CSV output from the sliding-window experiment.
-- `notebooks/` — available experiment-generation notebooks.
-- `scripts/` — implementation and statistical analysis scripts.
-- `NOTEBOOKS.md` — catalog of the notebooks and experiments.
-- `requirements.txt` — Python dependencies.
+```
+.
+├── README.md
+├── NOTEBOOKS.md
+├── requirements.txt
+├── scripts/
+│   ├── windowed_cond_fn.py
+│   ├── unet_feature_patch.py
+│   └── stats_analysis.py
+├── notebooks/
+│   ├── windowed-minority-guidance-extended.ipynb
+│   ├── wmg-fid-sweep.ipynb
+│   └── wmg-sliding-window.ipynb
+└── data/
+    ├── multi_scale/
+    ├── robustness/
+    └── sliding_window/
+```
 
 ## What's included
 
-- `scripts/windowed_cond_fn.py` — the windowed classifier-guidance callback, with zero classifier gradient outside the active guidance window.
-- `scripts/unet_feature_patch.py` — the patch exposing pooled 8x8 features from the feature-extractor UNet.
-- `scripts/stats_analysis.py` — statistical analysis including Wilcoxon signed-rank tests, rank-biserial effect sizes, and bootstrap confidence intervals on relative changes.
-- `notebooks/windowed-minority-guidance-extended.ipynb` — notebook used for the multi-scale experiment.
-- `notebooks/wmg-sliding-window.ipynb` — notebook used for the sliding-window experiment.
-- `data/multi_scale/` — results from the six-scale guidance sweep.
-- `data/robustness/` — results from the independent-seed experiment.
-- `data/sliding_window/` — results from the sliding-window experiment.
+- `scripts/windowed_cond_fn.py` — the windowed classifier-guidance callback: zero classifier gradient outside the active guidance window, no architectural modification to the sampler.
+- `scripts/unet_feature_patch.py` — the patch exposing pooled 8x8 features from the feature-extractor UNet, required by the minority classifier.
+- `scripts/stats_analysis.py` — Wilcoxon signed-rank tests, rank-biserial effect sizes, and paired-seed bootstrap confidence intervals on the relative effect Δrel, generalized across all six swept guidance scales.
+- `notebooks/windowed-minority-guidance-extended.ipynb` — generates the six-scale multi-scale sweep.
+- `notebooks/wmg-fid-sweep.ipynb` — generates the independent-seed robustness experiment (seeds 51–100, scale 3.5).
+- `notebooks/wmg-sliding-window.ipynb` — generates the sliding-window experiment.
+- `data/multi_scale/`, `data/robustness/`, `data/sliding_window/` — the raw per-seed CSV outputs from each of the three experiments above.
 
 ## Experiments
 
 ### Multi-scale guidance sweep
 
-The multi-scale experiment evaluates five conditions:
-
-- `baseline`
-- `minority-early`
-- `minority-mid`
-- `minority-late`
-- `minority-full`
-
-across six guidance scales:
-
-- 0.5
-- 1.0
-- 2.0
-- 3.5
-- 5.0
-- 7.0
-
-Each CSV contains 250 runs corresponding to 50 seeds across the five conditions.
-
-The resulting files are located in `data/multi_scale/`.
+Five conditions — `baseline`, `minority-early`, `minority-mid`, `minority-late`, `minority-full` — evaluated at six guidance scales: 0.5, 1.0, 2.0, 3.5, 5.0, 7.0. Each of the six CSVs in `data/multi_scale/` contains 250 rows (50 seeds × 5 conditions).
 
 ### Independent-seed robustness experiment
 
-The robustness experiment evaluates the same five conditions at guidance scale 3.5 using seeds 51–100.
+The same five conditions at guidance scale 3.5, using an independent seed range (51–100), to test whether the mid-window relative effect reproduces on held-out seeds. Result file:
 
-The resulting data are provided in:
+`data/robustness/runs_scale3p5_seeds51_100_lsun.csv` (250 rows)
 
-`data/robustness/runs_scale3p5_seeds51_100_lsun.csv`
-
-The FID computation associated with the original experiment is not included in the repository; the provided file contains the generation results used for the robustness analysis.
+The original notebook also computed FID; that computation was excluded from this release because n=50 samples per condition is too small to produce an informative FID confidence interval. Only the classifier-loss generation results used in the robustness analysis are included here.
 
 ### Sliding-window experiment
 
-The sliding-window experiment uses a 250-timestep window with a step size of 125 over the interval `[0,1000)`.
-
-The localized conditions are:
+A constant-width 250-timestep window scanned across `[0, 1000)` with a step size of 125, at guidance scale 3.5:
 
 | Condition | t_start | t_end |
 |---|---:|---:|
@@ -80,42 +65,40 @@ The localized conditions are:
 | slide_5 | 625 | 875 |
 | slide_6 | 750 | 1000 |
 
-Together with `baseline` and `full`, this gives 9 conditions and 450 runs in total.
-
-The resulting data are provided in:
+Together with the shared `baseline` and `full` reference conditions, this gives 9 conditions and 450 rows total in:
 
 `data/sliding_window/runs_sliding_window_lsun.csv`
 
 ## Data format
 
-The experiment CSV files use the following schema:
+Every CSV in `data/` uses the same 14-column schema:
 
-`run_id`, `condition`, `guidance_window`, `t_start`, `t_end`, `guidance_scale`, `seed`, `num_generated`, `classifier_mean_confidence`, `classifier_mean_loss`, `runtime_seconds`, `artifact_path`, `timestamp`
+```
+run_id, condition, guidance_window, t_start, t_end, guidance_scale,
+seed, n_generated, classifier_mean_confidence, classifier_mean_loss,
+runtime_seconds, artifact_path, timestamp, kernel_version
+```
 
-Additional details about the expected conditions and data format are provided in the README files within each `data/` subdirectory.
+`classifier_mean_loss` and `classifier_mean_confidence` are single-sample values (n=1 generated image per seed per condition), computed at t=0 by passing the generated image through the frozen classifier chain. `kernel_version` records the generation environment's kernel version for provenance and is not used in any reported statistic. Per-experiment condition sets and expected row counts are detailed above.
 
 ## Environment
 
-Install the required Python dependencies with:
+```
+pip install -r requirements.txt
+```
 
-`pip install -r requirements.txt`
-
-The diffusion experiments were run in a GPU-enabled environment. The notebooks therefore require access to a compatible GPU environment to rerun the generation experiments.
+Generation notebooks require a CUDA-capable GPU; the analysis script (`scripts/stats_analysis.py`) only requires the CSV outputs and runs on CPU.
 
 ## Reproducibility
 
-The repository provides the available experiment notebooks, generated CSV outputs, and analysis scripts used in the study.
+The included CSV files are sufficient to reproduce every statistical result and figure reported in the paper without rerunning image generation: run `scripts/stats_analysis.py` against `data/multi_scale/` to recover Table 1, and adapt the same comparisons to `data/sliding_window/` and `data/robustness/` for the sliding-window and independent-replication results.
 
-The included CSV files allow the reported statistical analyses to be inspected without rerunning the full diffusion generation procedure.
-
-The repository is intended to accompany the paper and provide the experimental material available for review.
+Rerunning generation from scratch requires the three notebooks in `notebooks/` plus the model and classifier checkpoints referenced in `NOTEBOOKS.md` and in the paper's reproducibility appendix.
 
 ## Anonymous review
 
-This version of the repository is prepared for anonymous peer review.
-
-Author-identifying information has been removed from the repository contents. The review version is intended to be accessed through the anonymous repository mirror.
+This copy of the repository is prepared for anonymous peer review; author-identifying information has been removed from filenames, code comments, and this README. It is intended to be accessed through the anonymized mirror linked in the paper, not through a direct GitHub URL.
 
 ## License
 
-No license is currently specified for the review version of the repository.
+Released under the MIT License (see `LICENSE`). Third-party assets used to *generate* this data (diffusion model checkpoint, feature extractor, minority classifier) are not redistributed here and remain under their original licenses; see the paper's reproducibility appendix for details.
