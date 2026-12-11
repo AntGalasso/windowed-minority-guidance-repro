@@ -1,14 +1,14 @@
 # notebooks/
 
-**[ADD YOUR FILES HERE]**
+The three Kaggle notebooks that generated the data in `../data/`
+(catalog with Kaggle links, GPU and runtime in `../NOTEBOOKS.md`):
 
-Export your three Kaggle notebooks (see `../NOTEBOOKS.md`) as `.ipynb` or
-plain `.py` and place them here:
-- `windowed-minority-guidance-extended.ipynb`
-- `wmg-fid-sweep.ipynb`
-- `wmg-sliding-window.ipynb`
+| Notebook | Produces |
+|---|---|
+| `windowed-minority-guidance-extended.ipynb` | `data/multi_scale/` (six-scale sweep, seeds 1-50) |
+| `wmg-fid-sweep.ipynb` | `data/robustness/` (scale 3.5, independent seeds 51-100) |
+| `wmg-sliding-window.ipynb` | `data/sliding_window/` (250-step window scanned in steps of 125) |
 
-Before adding: strip any Kaggle username from notebook JSON metadata
-(easiest: File -> Download, then open the `.ipynb` in a text editor and
-search for your username / kernel slug in the metadata fields; or export
-just the code cells as a `.py` file, which has no such metadata at all).
+They require a CUDA-capable GPU plus the model and classifier checkpoints
+described in the paper's reproducibility appendix. The analysis and figure
+scripts in `../scripts/` do not need them: they run on the released CSVs.

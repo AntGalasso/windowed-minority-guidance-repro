@@ -2,7 +2,7 @@
 
 Code, experimental data, and analysis scripts for:
 
-> **Windowed Minority Guidance: Timestep-Localized Effects in Diffusion Denoising**
+> **Windowed Minority Guidance: Timestep-Localized Effects in Diffusion Denoising Dynamics**
 
 This repository contains the implementation, experimental outputs, and statistical analysis underlying the results reported in the paper.
 
@@ -16,7 +16,8 @@ This repository contains the implementation, experimental outputs, and statistic
 ├── scripts/
 │   ├── windowed_cond_fn.py
 │   ├── unet_feature_patch.py
-│   └── stats_analysis.py
+│   ├── stats_analysis.py
+│   └── make_figures.py
 ├── notebooks/
 │   ├── windowed-minority-guidance-extended.ipynb
 │   ├── wmg-fid-sweep.ipynb
@@ -31,7 +32,8 @@ This repository contains the implementation, experimental outputs, and statistic
 
 - `scripts/windowed_cond_fn.py` — the windowed classifier-guidance callback: zero classifier gradient outside the active guidance window, no architectural modification to the sampler.
 - `scripts/unet_feature_patch.py` — the patch exposing pooled 8x8 features from the feature-extractor UNet, required by the minority classifier.
-- `scripts/stats_analysis.py` — Wilcoxon signed-rank tests, rank-biserial effect sizes, and paired-seed bootstrap confidence intervals on the relative effect Δrel, generalized across all six swept guidance scales.
+- `scripts/stats_analysis.py` — every statistic in the paper's appendix tables, from the released CSVs: Δrel and absolute-reduction paired-seed bootstrap CIs, Wilcoxon signed-rank tests with signed rank-biserial effect sizes, the Bonferroni (α/7 per scale, α/42 overall) and Holm analyses, the sliding-window tests, the seeds 51–100 replication and the sample-size subsets.
+- `scripts/make_figures.py` — regenerates the two figures (Δrel by guidance scale; sliding-window scan) into `figures/`.
 - `notebooks/windowed-minority-guidance-extended.ipynb` — generates the six-scale multi-scale sweep.
 - `notebooks/wmg-fid-sweep.ipynb` — generates the independent-seed robustness experiment (seeds 51–100, scale 3.5).
 - `notebooks/wmg-sliding-window.ipynb` — generates the sliding-window experiment.
@@ -71,15 +73,15 @@ Together with the shared `baseline` and `full` reference conditions, this gives 
 
 ## Data format
 
-Every CSV in `data/` uses the same 14-column schema:
+Every CSV in `data/` uses the same 13-column schema:
 
 ```
 run_id, condition, guidance_window, t_start, t_end, guidance_scale,
 seed, n_generated, classifier_mean_confidence, classifier_mean_loss,
-runtime_seconds, artifact_path, timestamp, kernel_version
+runtime_seconds, artifact_path, timestamp
 ```
 
-`classifier_mean_loss` and `classifier_mean_confidence` are single-sample values (n=1 generated image per seed per condition), computed at t=0 by passing the generated image through the frozen classifier chain. `kernel_version` records the generation environment's kernel version for provenance and is not used in any reported statistic. Per-experiment condition sets and expected row counts are detailed above.
+`classifier_mean_loss` and `classifier_mean_confidence` are single-sample values (n=1 generated image per seed per condition), computed at t=0 by passing the generated image through the frozen classifier chain. `data/multi_scale/runs_scale3.5_lsun_bedroom.csv` additionally has a trailing `kernel_version` column (provenance only, not used in any reported statistic). Per-experiment condition sets and expected row counts are detailed above.
 
 ## Environment
 
@@ -87,17 +89,20 @@ runtime_seconds, artifact_path, timestamp, kernel_version
 pip install -r requirements.txt
 ```
 
-Generation notebooks require a CUDA-capable GPU; the analysis script (`scripts/stats_analysis.py`) only requires the CSV outputs and runs on CPU.
+Generation notebooks require a CUDA-capable GPU; the analysis and figure scripts (`scripts/stats_analysis.py`, `scripts/make_figures.py`) only require the CSV outputs and run on CPU.
 
 ## Reproducibility
 
-The included CSV files are sufficient to reproduce every statistical result and figure reported in the paper without rerunning image generation: run `scripts/stats_analysis.py` against `data/multi_scale/` to recover Table 1, and adapt the same comparisons to `data/sliding_window/` and `data/robustness/` for the sliding-window and independent-replication results.
+The included CSV files are sufficient to reproduce every statistical result and figure reported in the paper without rerunning image generation. From the repository root:
+
+```
+python scripts/stats_analysis.py > stats_output.txt   # all appendix tables, printed
+python scripts/make_figures.py                        # writes figures/*.pdf and *.png
+```
+
+`stats_analysis.py` is deterministic (fixed bootstrap seed, 10,000 resamples). Bootstrap intervals resample seeds with replacement, jointly across conditions, so the pairing between conditions is preserved. Rank-biserial correlations are signed, `(W+ − W−) / (n(n+1)/2)` for the difference first-minus-second named condition, with zero differences split between both ranks (`zero_method="zsplit"`).
 
 Rerunning generation from scratch requires the three notebooks in `notebooks/` plus the model and classifier checkpoints referenced in `NOTEBOOKS.md` and in the paper's reproducibility appendix.
-
-## Anonymous review
-
-This copy of the repository is prepared for anonymous peer review; author-identifying information has been removed from filenames, code comments, and this README. It is intended to be accessed through the anonymized mirror linked in the paper, not through a direct GitHub URL.
 
 ## License
 
